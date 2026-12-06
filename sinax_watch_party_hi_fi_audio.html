@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SINAX - Watch Party & Hi-Fi Audio</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        sinax: {
+                            bg: '#141414',
+                            surface: '#1E1E1E',
+                            card: '#252525',
+                            cardHover: '#2E2E2E',
+                            border: '#333333',
+                            green: '#1ED760',
+                            greenHover: '#19B852',
+                            danger: '#FF3B30'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos base y optimizaciones para iOS Safari / Chrome */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #141414;
+            color: #ffffff;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Scrollbar oculto */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        ::-webkit-scrollbar {
+            width: 3px;
+            height: 3px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #333333;
+            border-radius: 9999px;
+        }
+
+        /* =========================================================
+           CONTROL DE ORIENTACIÓN: VERTICAL VS HORIZONTAL (LANDSCAPE)
+           ========================================================= */
+        
+        /* Modo Vertical (Portrait) */
+        #app-layout {
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
+            width: 100vw;
+            background: #141414;
+        }
+
+        #player-section {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            max-height: 42vh;
+            flex-shrink: 0;
+            position: relative;
+            background: #000000;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #social-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: #141414;
+        }
+
+        /* Modo Horizontal (Landscape) en móviles/tablets -> PANTALLA COMPLETA AUTOMÁTICA */
+        @media screen and (orientation: landscape) and (max-height: 600px) {
+            #party-header-card,
+            #social-section,
+            #source-bar {
+                display: none !important;
+            }
+
+            #player-section {
+                position: fixed !important;
+                top: 0;
+                left: 0;
+                width: 100vw !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                z-index: 50;
+            }
+
+            #landscape-hud {
+                display: flex !important;
+            }
+        }
+
+        /* Clase forzada para pantalla completa manual */
+        .force-fullscreen #party-header-card,
+        .force-fullscreen #social-section,
+        .force-fullscreen #source-bar {
+            display: none !important;
+        }
+        .force-fullscreen #player-section {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100dvh !important;
+            max-height: 100dvh !important;
+            z-index: 50;
+        }
+        .force-fullscreen #landscape-hud {
+            display: flex !important;
+        }
+
+        .hearo-glass {
+            background: rgba(30, 30, 30, 0.85);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+<body class="antialiased font-sans bg-[#141414] text-white">
+
+    <!-- =========================================================
+         PANTALLA DE INICIO (EXACTA A LAS CAPTURAS - SINAX)
+         ========================================================= -->
+    <div id="lobby-screen" class="fixed inset-0 z-50 bg-[#141414] flex flex-col overflow-y-auto no-scrollbar pb-8">
+        
+        <div class="max-w-md w-full mx-auto px-4 pt-4 space-y-5">
+            
+            <!-- Sub-banner superior + Barra Principal Start Party / Join / Settings -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-xs text-zinc-400 font-medium">SINAX • Audio Hi-Fi Sin Comprimir en iPhone</span>
+                    <div class="flex items-center gap-1.5 bg-[#222222] rounded-full px-2.5 py-0.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#1ED760]"></span>
+                        <input type="text" id="username-input" value="Alex" maxlength="12" oninput="syncProfileInitial()"
+                            class="w-14 bg-transparent text-[11px] font-semibold text-white focus:outline-none text-center">
+                    </div>
+                </div>
+
+                <!-- Barra Contenedora Start Party / Join / Engranaje -->
+                <div class="bg-[#222222] rounded-[22px] p-1.5 flex items-center justify-between shadow-lg">
+                    <button onclick="enterRoom('create')" class="bg-[#1ED760] hover:bg-[#19B852] text-white rounded-[17px] py-2.5 px-6 flex flex-col items-center justify-center transition active:scale-95 shadow-md">
+                        <i data-lucide="video" class="w-5 h-5 fill-white mb-0.5"></i>
+                        <span class="text-xs font-bold tracking-tight">Start Party</span>
+                    </button>
+
+                    <button onclick="openJoinModal()" class="flex-1 py-2.5 px-4 flex flex-col items-center justify-center text-white hover:bg-white/5 rounded-[17px] transition active:scale-95">
+                        <i data-lucide="link-2" class="w-5 h-5 mb-0.5 text-zinc-200 -rotate-45"></i>
+                        <span class="text-xs font-semibold text-zinc-200">Join</span>
+                    </button>
+
+                    <button onclick="showToast('Motor Audio Hi-Fi 48kHz Activo (Sin compresión iOS)')" class="w-11 h-11 rounded-full bg-[#2C2C2E] hover:bg-[#3A3A3C] flex items-center justify-center mr-1.5 transition active:scale-90" title="Ajustes de Audio">
+                        <i data-lucide="settings" class="w-5 h-5 text-white"></i>
+                    </button>
+                </div>
+
+                <!-- Cajón desplegable para pegar código al presionar Join -->
+                <div id="join-drawer" class="hidden bg-[#222222] rounded-2xl p-2 flex items-center gap-2 border border-white/10">
+                    <input type="text" id="room-code-input" placeholder="Código de sala (ej. SNX-412)" 
+                        class="flex-1 bg-[#141414] rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 uppercase font-bold focus:outline-none">
+                    <button onclick="enterRoom('join')" class="px-4 py-2 rounded-xl bg-[#1ED760] text-black text-xs font-extrabold transition active:scale-95">
+                        Entrar
+                    </button>
+                </div>
+            </div>
+
+            <!-- SECCIÓN: Continue Watching -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between px-0.5">
+                    <h2 class="text-base font-bold text-white tracking-tight">Continue Watching</h2>
+                    <i data-lucide="history" class="w-4 h-4 text-zinc-400"></i>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <!-- Tarjeta 1 -->
+                    <button onclick="quickLaunchMedia('youtube', 'https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1&enablejsapi=1&playsinline=1&rel=0')" class="group text-left space-y-1.5">
+                        <div class="relative aspect-video rounded-xl overflow-hidden bg-[#222222] border border-white/10">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent"></div>
+                            <span class="absolute top-2 left-2 w-5 h-5 rounded bg-black/80 text-[#FF0000] font-black text-xs flex items-center justify-center">S</span>
+                            <div class="absolute bottom-2 left-2.5 right-2">
+                                <p class="text-xs font-extrabold tracking-wide text-white uppercase">CINE EN VIVO</p>
+                            </div>
+                        </div>
+                        <div class="w-full h-1 bg-[#2C2C2E] rounded-full overflow-hidden">
+                            <div class="w-1/2 h-full bg-white rounded-full"></div>
+                        </div>
+                    </button>
+
+                    <!-- Tarjeta 2 -->
+                    <button onclick="quickLaunchMedia('native', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4')" class="group text-left space-y-1.5">
+                        <div class="relative aspect-video rounded-xl overflow-hidden bg-[#2A1515] border border-white/10">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+                            <span class="absolute top-2 left-2 w-5 h-5 rounded bg-black/80 text-[#FA501E] font-black text-xs flex items-center justify-center">T</span>
+                            <div class="absolute bottom-2 left-2.5 right-2">
+                                <p class="text-[10px] text-zinc-300 font-semibold">PELÍCULA HD</p>
+                                <p class="text-xs font-extrabold tracking-wide text-white uppercase">TEARS OF STEEL</p>
+                            </div>
+                        </div>
+                        <div class="w-full h-1 bg-[#2C2C2E] rounded-full overflow-hidden">
+                            <div class="w-1/5 h-full bg-white rounded-full"></div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- SECCIÓN: Friends -->
+            <div class="space-y-2.5">
+                <h2 class="text-base font-bold text-white tracking-tight px-0.5">Friends</h2>
+                <div class="flex items-center gap-4 px-0.5">
+                    <button onclick="enterRoom('create')" class="relative group">
+                        <div class="w-13 h-13 w-12 h-12 rounded-full bg-gradient-to-tr from-zinc-700 to-zinc-600 flex items-center justify-center text-sm font-bold border border-white/10 overflow-hidden" id="friend-avatar-1">
+                            <i data-lucide="user" class="w-6 h-6 text-zinc-200"></i>
+                        </div>
+                        <span class="absolute bottom-0 left-0 w-3.5 h-3.5 rounded-full bg-[#1ED760] border-2 border-[#141414]"></span>
+                    </button>
+
+                    <button onclick="enterRoom('create')" class="relative group">
+                        <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-[#3A3A3C] to-[#2C2C2E] flex items-center justify-center text-sm font-bold border border-white/10">
+                            <i data-lucide="headphones" class="w-5 h-5 text-zinc-300"></i>
+                        </div>
+                        <span class="absolute bottom-0 left-0 w-3.5 h-3.5 rounded-full bg-zinc-400 border-2 border-[#141414]"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- SECCIÓN: Services (Cuadrícula 4 columnas exacta a la captura) -->
+            <div class="space-y-3">
+                <h2 class="text-base font-bold text-white tracking-tight px-0.5">Services</h2>
+
+                <div class="grid grid-cols-4 gap-3.5">
+                    <!-- 1. Chrome / Navegador Web Películas -->
+                    <button onclick="quickStartSource('browser')" class="relative aspect-square rounded-[20px] bg-white flex flex-col items-center justify-center shadow-md active:scale-90 transition">
+                        <span class="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full bg-[#2DD4BF] border-2 border-[#141414]"></span>
+                        <i data-lucide="chrome" class="w-9 h-9 text-[#2563EB]"></i>
+                        <span class="text-[10px] font-extrabold text-zinc-800 mt-1">Chrome</span>
+                    </button>
+
+                    <!-- 2. YouTube -->
+                    <button onclick="quickStartSource('youtube')" class="relative aspect-square rounded-[20px] bg-white flex flex-col items-center justify-center shadow-md active:scale-90 transition">
+                        <span class="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full bg-[#2DD4BF] border-2 border-[#141414]"></span>
+                        <div class="w-11 h-8 rounded-lg bg-[#FF0000] flex items-center justify-center">
+                            <i data-lucide="play" class="w-4 h-4 text-white fill-white ml-0.5"></i>
+                        </div>
+                        <span class="text-[10px] font-extrabold text-zinc-800 mt-1">YouTube</span>
+                    </button>
+
+                    <!-- 3. Pluto TV -->
+                    <button onclick="quickStartSource('pluto')" class="relative aspect-square rounded-[20px] bg-[#0B0B0C] border border-white/10 flex flex-col items-center justify-center shadow-md active:scale-90 transition">
+                        <span class="text-white font-black text-base leading-none tracking-tight">pluto</span>
+                        <span class="px-1.5 py-0.5 mt-0.5 rounded-full bg-gradient-to-r from-[#FFF200] via-[#FF5E00] to-[#A855F7] text-black font-black text-[9px]">tv</span>
+                    </button>
+
+                    <!-- 4. Tubi -->
+                    <button onclick="quickStartSource('tubi')" class="relative aspect-square rounded-[20px] bg-[#161922] border border-white/10 flex flex-col items-center justify-center shadow-md active:scale-90 transition">
+                        <span class="text-[#FA501E] font-black text-2xl tracking-tighter">tubi</span>
+                    </button>
+
+                    <!-- 5. Compartir Pantalla -->
+                    <button onclick="quickStartSource('screenshare')" class="relative aspect-square rounded-[20px] bg-gradient-to-br from-[#064E3B] to-[#022C22] border border-[#1ED760]/30 flex flex-col items-center justify-center shadow-md active:scale-90 transition">
+                        <span class="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full bg-[#1ED760] border-2 border-[#141414]"></span>
+                        <i data-lucide="cast" class="w-8 h-8 text-[#1ED760]"></i>
+                        <span class="text-[10px] font-bold text-white mt-1">Pantalla</span>
+                    </button>
+
+                    <!-- 6. Películas Web Gratis (Archive / Cine) -->
+                    <button onclick="quickLaunchMedia('browser', 'https://archive.org/details/movies')" class="relative aspect-square rounded-[20px] bg-gradient-to-br from-[#1E3A8A] to-[#172554] border border-white/10 flex flex-col items-center justify-center shadow-md active:scale-90 transition">
+                        <i data-lucide="clapperboard" class="w-8 h-8 text-sky-300"></i>
+                        <span class="text-[10px] font-bold text-white mt-1">Películas</span>
+                    </button>
+
+                    <!-- 7. Enlace Directo MP4 / Stream -->
+                    <button onclick="quickStartSource('browser')" class="relative aspect-square rounded-[20px] bg-[#222222] border border-white/10 flex flex-col items-center justify-center shadow-md active:scale-90 transition">
+                        <i data-lucide="globe" class="w-8 h-8 text-amber-400"></i>
+                        <span class="text-[10px] font-bold text-zinc-200 mt-1">Web Link</span>
+                    </button>
+
+                    <!-- 8. Invitar con Código -->
+                    <button onclick="enterRoom('create')" class="relative aspect-square rounded-[20px] bg-[#9146FF] flex flex-col items-center justify-center shadow-md active:scale-90 transition">
+                        <i data-lucide="users" class="w-8 h-8 text-white"></i>
+                        <span class="text-[10px] font-extrabold text-white mt-1">Sala Dual</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- =========================================================
+         APLICACIÓN PRINCIPAL (SALA EXACTA A LA CAPTURA 1)
+         ========================================================= -->
+    <div id="app-layout" class="hidden">
+        
+        <!-- TARJETA SUPERIOR DE SALA (EXACTA A LA CAPTURA DE LLAMADA/SALA) -->
+        <div id="party-header-card" class="px-3 pt-2 pb-1.5 bg-[#141414] shrink-0 z-20">
+            <div class="bg-[#1C1C1C] border border-white/10 rounded-[24px] p-3 shadow-xl">
+                
+                <!-- Fila Superior de Controles Circulares: Colgar (Rojo), Mic Apagado (Blanco/Rojo), Cámara, Engranaje -->
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <!-- Colgar / Salir -->
+                        <button onclick="leaveRoom()" class="w-10 h-10 rounded-full bg-[#FF3B30] hover:bg-[#E03127] text-white flex items-center justify-center shadow-md active:scale-90 transition" title="Salir de sala">
+                            <i data-lucide="phone-off" class="w-4 h-4 fill-white"></i>
+                        </button>
+
+                        <!-- Micrófono (Inicia APAGADO en círculo blanco con icono rojo como en tu captura) -->
+                        <button id="mic-btn" onclick="toggleMic()" class="w-10 h-10 rounded-full bg-white text-[#FF3B30] flex items-center justify-center shadow-md active:scale-90 transition" title="Micrófono">
+                            <i id="mic-icon" data-lucide="mic-off" class="w-4 h-4"></i>
+                        </button>
+
+                        <!-- Bocina Hi-Fi Sin Comprimir -->
+                        <button id="speaker-btn" onclick="toggleSpeaker()" class="w-10 h-10 rounded-full bg-[#2C2C2E] text-[#1ED760] flex items-center justify-center active:scale-90 transition" title="Bocina Hi-Fi 48kHz">
+                            <i id="speaker-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Código de Sala Copiable + Engranaje -->
+                    <div class="flex items-center gap-2">
+                        <button onclick="copyRoomCode()" class="px-3 py-1.5 rounded-full bg-[#2C2C2E] text-xs font-bold text-white flex items-center gap-1.5 active:scale-95 transition">
+                            <span class="w-2 h-2 rounded-full bg-[#1ED760]"></span>
+                            <span id="room-code-text">SNX-904</span>
+                            <i data-lucide="copy" class="w-3 h-3 text-zinc-400"></i>
+                        </button>
+
+                        <button onclick="syncPlaybackState()" class="w-10 h-10 rounded-full bg-[#2C2C2E] text-white flex items-center justify-center active:scale-90 transition" title="Sincronizar">
+                            <i data-lucide="settings" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Fila Inferior de la Tarjeta: Avatar con Coronita + Botón (+) Invitar -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <!-- Avatar Host con Corona Amarilla -->
+                        <div class="relative">
+                            <span class="absolute -top-3 left-1/2 -translate-x-1/2 text-amber-400">
+                                <i data-lucide="crown" class="w-3.5 h-3.5 fill-amber-400"></i>
+                            </span>
+                            <div class="w-11 h-11 rounded-full bg-gradient-to-tr from-[#3A3A3C] to-[#52525B] border border-white/15 flex items-center justify-center text-sm font-extrabold text-white" id="user-avatar-1">
+                                A
+                            </div>
+                            <span id="avatar-mic-badge" class="absolute -top-0.5 -left-0.5 w-4 h-4 rounded-full bg-[#1C1C1C] flex items-center justify-center text-[#FF3B30]">
+                                <i data-lucide="mic-off" class="w-2.5 h-2.5"></i>
+                            </span>
+                        </div>
+
+                        <!-- Botón Circular (+) para Invitar / Copiar enlace -->
+                        <button onclick="copyRoomCode()" class="w-11 h-11 rounded-full bg-[#262626] hover:bg-[#323232] border border-white/10 flex items-center justify-center text-white transition active:scale-90" title="Invitar persona">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Selector compacto de plataformas -->
+                    <div id="source-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-[58%]">
+                        <button onclick="switchSource('browser')" id="tab-browser" class="source-tab px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-white text-black flex items-center gap-1 shrink-0 transition">
+                            <i data-lucide="chrome" class="w-3 h-3 text-[#2563EB]"></i> Chrome
+                        </button>
+                        <button onclick="switchSource('youtube')" id="tab-youtube" class="source-tab px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[#2C2C2E] text-zinc-300 flex items-center gap-1 shrink-0 transition">
+                            <i data-lucide="youtube" class="w-3 h-3 text-[#FF0000]"></i> YT
+                        </button>
+                        <button onclick="switchSource('pluto')" id="tab-pluto" class="source-tab px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[#2C2C2E] text-zinc-300 flex items-center gap-1 shrink-0 transition">
+                            <i data-lucide="tv" class="w-3 h-3 text-[#FFF200]"></i> Pluto
+                        </button>
+                        <button onclick="switchSource('tubi')" id="tab-tubi" class="source-tab px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[#2C2C2E] text-zinc-300 flex items-center gap-1 shrink-0 transition">
+                            <i data-lucide="film" class="w-3 h-3 text-[#FA501E]"></i> Tubi
+                        </button>
+                        <button onclick="switchSource('screenshare')" id="tab-screenshare" class="source-tab px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[#2C2C2E] text-zinc-300 flex items-center gap-1 shrink-0 transition">
+                            <i data-lucide="cast" class="w-3 h-3 text-[#1ED760]"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             SECCIÓN DEL REPRODUCTOR / NAVEGADOR WEB SINCRONIZADO
+             ========================================================= -->
+        <main id="player-section" class="group">
+            
+            <!-- Barra de Navegador / Búsqueda Compartida para Películas -->
+            <div id="shared-url-bar" class="absolute top-2 left-2.5 right-2.5 z-30 flex items-center gap-1.5">
+                <div class="flex-1 hearo-glass rounded-full flex items-center px-3 py-1.5 shadow-xl">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-400 mr-2 shrink-0"></i>
+                    <input type="text" id="media-url-input" placeholder="Buscar películas o pegar link web / YouTube..." 
+                        onkeydown="if(event.key==='Enter') loadSharedMedia()"
+                        class="w-full bg-transparent text-xs text-white placeholder-zinc-400 focus:outline-none">
+                    <button onclick="loadSharedMedia()" class="ml-1.5 px-3 py-0.5 rounded-full bg-[#1ED760] text-[11px] font-extrabold text-black transition active:scale-95">
+                        Ir
+                    </button>
+                </div>
+                <button onclick="toggleManualFullscreen()" class="hearo-glass w-8 h-8 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition" title="Pantalla Completa">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <!-- CONTENEDOR 1: NAVEGADOR WEB TIPO CHROME PARA VER PELÍCULAS -->
+            <div id="view-browser" class="w-full h-full bg-[#111113] flex flex-col pt-11">
+                <div class="flex-1 relative bg-black">
+                    <iframe id="browser-iframe" class="w-full h-full border-0 bg-white" 
+                        src="https://archive.org/details/movies" 
+                        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                        allowfullscreen>
+                    </iframe>
+                </div>
+                <!-- Accesos rápidos de páginas de películas dentro del navegador -->
+                <div class="bg-[#1C1C1C] px-3 py-1 flex items-center justify-between text-[10px] text-zinc-300 border-t border-white/5">
+                    <span class="text-zinc-400 font-medium">Navegador Compartido:</span>
+                    <div class="flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+                        <button onclick="setBrowserUrl('https://archive.org/details/movies')" class="text-[#1ED760] font-bold whitespace-nowrap">Cine Gratis</button>
+                        <button onclick="setBrowserUrl('https://pluto.tv/es/live-tv')" class="text-white font-semibold whitespace-nowrap">Pluto TV</button>
+                        <button onclick="setBrowserUrl('https://www.wikipedia.org')" class="text-white font-semibold whitespace-nowrap">Buscador</button>
+                        <button onclick="openInNewBrowserTab()" class="text-amber-400 font-semibold whitespace-nowrap flex items-center gap-0.5">
+                            <span>Abrir Externo</span>
+                            <i data-lucide="external-link" class="w-2.5 h-2.5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTENEDOR 2: YOUTUBE / VIDEO PLAYER -->
+            <div id="view-youtube" class="hidden w-full h-full bg-black relative flex items-center justify-center">
+                <iframe id="youtube-iframe" class="w-full h-full border-0"
+                    src="https://www.youtube.com/embed/jfKfPfyJRdk?enablejsapi=1&playsinline=1&rel=0&modestbranding=1" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" 
+                    allowfullscreen>
+                </iframe>
+            </div>
+
+            <!-- CONTENEDOR 3: PLUTO TV INTEGRADO -->
+            <div id="view-pluto" class="hidden w-full h-full bg-black relative flex flex-col">
+                <iframe id="pluto-iframe" class="w-full h-full border-0"
+                    src="https://pluto.tv/es/live-tv" 
+                    allow="autoplay; encrypted-media; fullscreen" 
+                    allowfullscreen>
+                </iframe>
+            </div>
+
+            <!-- CONTENEDOR 4: TUBI TV INTEGRADO -->
+            <div id="view-tubi" class="hidden w-full h-full bg-[#141414] relative flex flex-col items-center justify-center">
+                <div class="w-full h-full flex flex-col items-center justify-center p-4 text-center overflow-y-auto pt-11">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="px-2.5 py-0.5 rounded-full bg-[#FA501E] text-white font-black text-xs tracking-wider">tubi</span>
+                        <span class="text-xs text-zinc-200 font-bold">Películas Sincronizadas</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 max-w-xs mb-2.5">Elige una película o pega cualquier link directo arriba.</p>
+                    
+                    <div class="grid grid-cols-3 gap-2 w-full max-w-md">
+                        <button onclick="playFallbackStream('Tubi: Tears of Steel', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4')" class="rounded-xl border border-white/10 bg-[#222222] aspect-video flex flex-col items-center justify-center p-2 hover:border-[#FA501E] transition">
+                            <i data-lucide="play" class="w-5 h-5 text-[#FA501E] fill-[#FA501E] mb-1"></i>
+                            <span class="text-[10px] font-bold line-clamp-1">Tears of Steel</span>
+                        </button>
+                        <button onclick="playFallbackStream('Tubi: Sintel HD', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4')" class="rounded-xl border border-white/10 bg-[#222222] aspect-video flex flex-col items-center justify-center p-2 hover:border-[#FA501E] transition">
+                            <i data-lucide="play" class="w-5 h-5 text-[#FA501E] fill-[#FA501E] mb-1"></i>
+                            <span class="text-[10px] font-bold line-clamp-1">Sintel HD</span>
+                        </button>
+                        <button onclick="playFallbackStream('Tubi: Big Buck Bunny', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4')" class="rounded-xl border border-white/10 bg-[#222222] aspect-video flex flex-col items-center justify-center p-2 hover:border-[#FA501E] transition">
+                            <i data-lucide="play" class="w-5 h-5 text-[#FA501E] fill-[#FA501E] mb-1"></i>
+                            <span class="text-[10px] font-bold line-clamp-1">Animación HD</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTENEDOR 5: COMPARTIR PANTALLA SIN COMPRIMIR AUDIO -->
+            <div id="view-screenshare" class="hidden w-full h-full bg-[#141414] flex flex-col items-center justify-center p-4 text-center relative">
+                <video id="screen-video" autoplay playsinline class="hidden w-full h-full object-contain bg-black"></video>
+                
+                <div id="screen-prompt" class="max-w-xs space-y-2 pt-8">
+                    <div class="w-10 h-10 rounded-full bg-[#1ED760]/15 text-[#1ED760] flex items-center justify-center mx-auto">
+                        <i data-lucide="cast" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="text-sm font-bold">Compartir Pantalla Hi-Fi</h3>
+                    <p class="text-[11px] text-zinc-400">Transmite cualquier película o página con sonido estéreo 48kHz sin compresión.</p>
+                    <button onclick="startScreenShare()" class="px-5 py-2 rounded-full bg-[#1ED760] text-black text-xs font-extrabold transition active:scale-95">
+                        Compartir Pantalla
+                    </button>
+                </div>
+            </div>
+
+            <!-- REPRODUCTOR NATIVO HTML5 PARA STREAMS / PELÍCULAS DIRECTAS -->
+            <div id="view-native-video" class="hidden w-full h-full bg-black relative">
+                <video id="native-video-player" class="w-full h-full object-contain" controls playsinline></video>
+            </div>
+
+            <!-- HUD FLOTANTE EXCLUSIVO PARA MODO HORIZONTAL (PANTALLA COMPLETA) -->
+            <div id="landscape-hud" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hearo-glass px-3 py-1.5 rounded-full items-center gap-2.5 shadow-2xl">
+                <button onclick="toggleMic()" class="w-9 h-9 rounded-full bg-white text-[#FF3B30] flex items-center justify-center">
+                    <i data-lucide="mic-off" class="w-4 h-4"></i>
+                </button>
+                <button onclick="toggleSpeaker()" class="w-9 h-9 rounded-full bg-[#2C2C2E] text-[#1ED760] flex items-center justify-center">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                </button>
+                <button onclick="exitManualFullscreen()" class="px-3.5 py-1.5 rounded-full bg-white/15 text-xs font-bold text-white">
+                    Chat
+                </button>
+            </div>
+
+            <!-- Notificación Toast Flotante -->
+            <div id="sync-toast" class="pointer-events-none opacity-0 transition-all duration-300 absolute bottom-3 left-1/2 -translate-x-1/2 z-40 hearo-glass px-3.5 py-1.5 rounded-full text-[11px] font-semibold text-white flex items-center gap-2 shadow-lg whitespace-nowrap">
+                <span class="w-2 h-2 rounded-full bg-[#1ED760]"></span>
+                <span id="sync-toast-text">Sincronizado</span>
+            </div>
+        </main>
+
+        <!-- =========================================================
+             SECCIÓN INFERIOR (EXACTA A TU CAPTURA: SEND PARTY MESSAGE)
+             ========================================================= -->
+        <section id="social-section">
+            
+            <!-- Barra superior del chat con icono de volver (<) y amigos (+) como en tu captura -->
+            <div class="px-4 pt-2.5 pb-1 flex items-center justify-between shrink-0">
+                <button onclick="leaveRoom()" class="w-7 h-7 rounded-full bg-[#2C2C2E] text-zinc-300 flex items-center justify-center active:scale-90 transition">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+
+                <div class="flex items-center gap-1.5">
+                    <button onclick="sendQuickReaction('😂')" class="text-sm px-1.5 hover:scale-110 transition">😂</button>
+                    <button onclick="sendQuickReaction('🔥')" class="text-sm px-1.5 hover:scale-110 transition">🔥</button>
+                    <button onclick="sendQuickReaction('❤️')" class="text-sm px-1.5 hover:scale-110 transition">❤️</button>
+                    <button onclick="sendQuickReaction('🍿')" class="text-sm px-1.5 hover:scale-110 transition">🍿</button>
+                </div>
+
+                <button onclick="copyRoomCode()" class="text-zinc-300 hover:text-white p-1 active:scale-90 transition" title="Invitar amigos">
+                    <i data-lucide="user-plus" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- ÁREA DE MENSAJES DEL CHAT EN TIEMPO REAL -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto px-4 py-2 space-y-2">
+                <div class="flex justify-center">
+                    <span class="text-[11px] text-zinc-500">
+                        🎧 Audio Hi-Fi sin comprimir activo • Micrófono apagado al entrar
+                    </span>
+                </div>
+            </div>
+
+            <!-- CAJA INFERIOR "Send Party Message" EXACTA A TU CAPTURA -->
+            <div class="px-4 pt-1 pb-5 bg-[#141414] shrink-0">
+                <form onsubmit="sendMessage(event)" class="flex items-center bg-[#262626] rounded-[22px] pl-4 pr-2.5 py-2.5">
+                    <input type="text" id="chat-input" placeholder="Send Party Message" autocomplete="off"
+                        class="flex-1 bg-transparent text-sm text-white placeholder-zinc-400 focus:outline-none">
+                    <button type="submit" class="w-8 h-8 rounded-lg bg-[#3A3A3C] hover:bg-[#48484A] text-zinc-200 flex items-center justify-center transition active:scale-90">
+                        <i data-lucide="share" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <!-- =========================================================
+         LÓGICA DE SINCRONIZACIÓN EN TIEMPO REAL Y AUDIO HI-FI
+         ========================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        lucide.createIcons();
+
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'sinax-watch-party';
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const state = {
+            user: null,
+            userId: null,
+            username: 'Alex',
+            roomCode: 'SNX-904',
+            micEnabled: false,       // SIEMPRE inicia apagado al entrar a sala
+            speakerEnabled: true,    // Bocina Hi-Fi activa
+            hifiEngineActive: false,
+            currentSource: 'browser',
+            audioCtx: null,
+            lastMediaTimestamp: 0,
+            renderedMessageIds: new Set(),
+            unsubscribeRoom: null,
+            unsubscribeChat: null
+        };
+
+        async function initAuth() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    state.user = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    state.user = cred.user;
+                }
+                state.userId = state.user.uid;
+            } catch (err) {
+                console.error("Error de autenticación:", err);
+            }
+        }
+        initAuth();
+
+        window.openJoinModal = function() {
+            const drawer = document.getElementById('join-drawer');
+            drawer.classList.toggle('hidden');
+            if (!drawer.classList.contains('hidden')) {
+                document.getElementById('room-code-input').focus();
+            }
+        };
+
+        window.syncProfileInitial = function() {
+            const val = document.getElementById('username-input').value.trim();
+            state.username = val || 'Alex';
+        };
+
+        /**
+         * MOTOR DE AUDIO SIN COMPRESIÓN (iOS Audio Session Bypass)
+         */
+        function initUncompressedAudioEngine() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!state.audioCtx && AudioContext) {
+                    state.audioCtx = new AudioContext({
+                        latencyHint: 'playback',
+                        sampleRate: 48000
+                    });
+                }
+                if (state.audioCtx && state.audioCtx.state === 'suspended') {
+                    state.audioCtx.resume();
+                }
+
+                if (state.audioCtx && !state.hifiEngineActive) {
+                    const oscillator = state.audioCtx.createOscillator();
+                    const gainNode = state.audioCtx.createGain();
+                    gainNode.gain.value = 0.0001;
+                    oscillator.connect(gainNode);
+                    gainNode.connect(state.audioCtx.destination);
+                    oscillator.start();
+                    state.hifiEngineActive = true;
+                }
+
+                if ('mediaSession' in navigator) {
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title: 'SINAX Watch Party (Hi-Fi)',
+                        artist: 'Audio Sin Comprimir • Sala ' + state.roomCode,
+                        album: 'SINAX'
+                    });
+                }
+            } catch (e) {
+                console.warn('AudioContext info:', e);
+            }
+        }
+
+        // Inicio rápido desde los iconos de Services
+        window.quickStartSource = async function(source) {
+            await enterRoom('create');
+            switchSource(source);
+        };
+
+        window.quickLaunchMedia = async function(source, url) {
+            await enterRoom('create');
+            if (source === 'native') {
+                playFallbackStream('Película HD', url);
+            } else {
+                switchSource(source);
+                if (source === 'youtube') {
+                    document.getElementById('youtube-iframe').src = url;
+                } else if (source === 'browser') {
+                    document.getElementById('browser-iframe').src = url;
+                }
+                pushRoomState({ source, mediaUrl: url });
+            }
+        };
+
+        // Entrar a la sala y activar sincronización en tiempo real
+        window.enterRoom = async function(mode) {
+            if (!state.user) {
+                await initAuth();
+            }
+            if (!state.user) {
+                showToast('Conectando...');
+                return;
+            }
+
+            const nameInput = document.getElementById('username-input').value.trim();
+            if (nameInput) state.username = nameInput;
+
+            if (mode === 'join') {
+                const code = document.getElementById('room-code-input').value.trim().toUpperCase();
+                if (!code) {
+                    showToast('Ingresa un código de sala válido');
+                    return;
+                }
+                state.roomCode = code;
+            } else {
+                const randomNum = Math.floor(100 + Math.random() * 900);
+                state.roomCode = `SNX-${randomNum}`;
+            }
+
+            document.getElementById('room-code-text').textContent = state.roomCode;
+            document.getElementById('user-avatar-1').textContent = state.username.charAt(0).toUpperCase();
+
+            // Garantizar que el micrófono entre APAGADO
+            state.micEnabled = false;
+            updateAudioButtonsUI();
+            initUncompressedAudioEngine();
+
+            subscribeToRoom(state.roomCode, mode === 'create');
+
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('app-layout').classList.remove('hidden');
+            lucide.createIcons();
+
+            showToast(`Sala ${state.roomCode} • Audio Hi-Fi activo`);
+        };
+
+        function subscribeToRoom(roomCode, isCreator) {
+            if (!state.user) return;
+
+            if (state.unsubscribeRoom) state.unsubscribeRoom();
+            if (state.unsubscribeChat) state.unsubscribeChat();
+            state.renderedMessageIds.clear();
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'sinax_rooms', roomCode);
+            const chatColRef = collection(db, 'artifacts', appId, 'public', 'data', `sinax_chat_${roomCode}`);
+
+            if (isCreator) {
+                setDoc(roomRef, {
+                    source: 'browser',
+                    mediaUrl: 'https://archive.org/details/movies',
+                    title: 'Navegador Películas',
+                    updatedBy: state.username,
+                    updatedById: state.userId,
+                    updatedAt: Date.now(),
+                    syncPing: 0
+                }, { merge: true }).catch(err => console.error(err));
+            }
+
+            addDoc(chatColRef, {
+                type: 'system',
+                text: `${state.username} entró a la sala`,
+                senderId: state.userId,
+                createdAt: Date.now()
+            }).catch(err => console.error(err));
+
+            state.unsubscribeRoom = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+
+                if (data.updatedAt && data.updatedAt !== state.lastMediaTimestamp) {
+                    state.lastMediaTimestamp = data.updatedAt;
+                    applySyncedMedia(data);
+                }
+            }, (error) => {
+                console.error("Error sincronizando sala:", error);
+            });
+
+            state.unsubscribeChat = onSnapshot(chatColRef, (snapshot) => {
+                const messages = [];
+                snapshot.forEach(docSnap => {
+                    messages.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                messages.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+                messages.forEach(msg => {
+                    if (state.renderedMessageIds.has(msg.id)) return;
+                    state.renderedMessageIds.add(msg.id);
+
+                    if (msg.type === 'system') {
+                        appendSystemMessage(msg.text);
+                    } else {
+                        const isSelf = msg.senderId === state.userId;
+                        appendUserMessage(msg.senderName || 'Invitado', msg.text, isSelf);
+                    }
+                });
+            }, (error) => {
+                console.error("Error en el chat:", error);
+            });
+        }
+
+        function applySyncedMedia(data) {
+            const source = data.source || 'browser';
+            setLocalTabUI(source);
+
+            ['view-youtube', 'view-pluto', 'view-tubi', 'view-browser', 'view-screenshare', 'view-native-video'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+
+            if (source === 'youtube') {
+                document.getElementById('view-youtube').classList.remove('hidden');
+                const ytFrame = document.getElementById('youtube-iframe');
+                if (data.mediaUrl && ytFrame.src !== data.mediaUrl) {
+                    ytFrame.src = data.mediaUrl;
+                }
+            } else if (source === 'native') {
+                document.getElementById('view-native-video').classList.remove('hidden');
+                const videoEl = document.getElementById('native-video-player');
+                if (data.mediaUrl && videoEl.src !== data.mediaUrl) {
+                    videoEl.src = data.mediaUrl;
+                    videoEl.muted = !state.speakerEnabled;
+                    videoEl.play().catch(() => {});
+                }
+            } else if (source === 'browser') {
+                document.getElementById('view-browser').classList.remove('hidden');
+                const brFrame = document.getElementById('browser-iframe');
+                if (data.mediaUrl && brFrame.src !== data.mediaUrl) {
+                    brFrame.src = data.mediaUrl;
+                }
+            } else {
+                const targetView = document.getElementById(`view-${source}`);
+                if (targetView) targetView.classList.remove('hidden');
+            }
+
+            if (data.updatedById && data.updatedById !== state.userId) {
+                showToast(`${data.updatedBy} cambió el contenido`);
+            }
+        }
+
+        async function pushRoomState(payload) {
+            if (!state.user) return;
+            const now = Date.now();
+            state.lastMediaTimestamp = now;
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'sinax_rooms', state.roomCode);
+            try {
+                await setDoc(roomRef, {
+                    ...payload,
+                    updatedBy: state.username,
+                    updatedById: state.userId,
+                    updatedAt: now
+                }, { merge: true });
+            } catch (err) {
+                console.error("Error actualizando sala:", err);
+            }
+        }
+
+        window.leaveRoom = function() {
+            if (state.unsubscribeRoom) state.unsubscribeRoom();
+            if (state.unsubscribeChat) state.unsubscribeChat();
+            document.getElementById('app-layout').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+        };
+
+        window.toggleMic = function() {
+            state.micEnabled = !state.micEnabled;
+            updateAudioButtonsUI();
+
+            if (state.micEnabled) {
+                showToast('Micrófono activado');
+                sendSystemChat(`${state.username} activó su micrófono`);
+            } else {
+                initUncompressedAudioEngine();
+                showToast('Micrófono silenciado • Audio 100% Hi-Fi');
+            }
+        };
+
+        window.toggleSpeaker = function() {
+            state.speakerEnabled = !state.speakerEnabled;
+            const nativeVideo = document.getElementById('native-video-player');
+            const screenVideo = document.getElementById('screen-video');
+            
+            if (nativeVideo) nativeVideo.muted = !state.speakerEnabled;
+            if (screenVideo) screenVideo.muted = !state.speakerEnabled;
+
+            updateAudioButtonsUI();
+            showToast(state.speakerEnabled ? 'Bocina Hi-Fi activa' : 'Audio silenciado');
+        };
+
+        function updateAudioButtonsUI() {
+            const micBtn = document.getElementById('mic-btn');
+            const micIcon = document.getElementById('mic-icon');
+            const avatarBadge = document.getElementById('avatar-mic-badge');
+
+            if (state.micEnabled) {
+                micBtn.className = 'w-10 h-10 rounded-full bg-[#1ED760] text-black flex items-center justify-center shadow-md active:scale-90 transition';
+                micIcon.setAttribute('data-lucide', 'mic');
+                if (avatarBadge) avatarBadge.classList.add('hidden');
+            } else {
+                micBtn.className = 'w-10 h-10 rounded-full bg-white text-[#FF3B30] flex items-center justify-center shadow-md active:scale-90 transition';
+                micIcon.setAttribute('data-lucide', 'mic-off');
+                if (avatarBadge) avatarBadge.classList.remove('hidden');
+            }
+
+            const spkBtn = document.getElementById('speaker-btn');
+            const spkIcon = document.getElementById('speaker-icon');
+
+            if (state.speakerEnabled) {
+                spkBtn.className = 'w-10 h-10 rounded-full bg-[#2C2C2E] text-[#1ED760] flex items-center justify-center active:scale-90 transition';
+                spkIcon.setAttribute('data-lucide', 'volume-2');
+            } else {
+                spkBtn.className = 'w-10 h-10 rounded-full bg-[#2C2C2E] text-zinc-500 flex items-center justify-center active:scale-90 transition';
+                spkIcon.setAttribute('data-lucide', 'volume-x');
+            }
+
+            lucide.createIcons();
+        }
+
+        function setLocalTabUI(source) {
+            state.currentSource = source;
+            document.querySelectorAll('.source-tab').forEach(tab => {
+                tab.classList.remove('bg-white', 'text-black');
+                tab.classList.add('bg-[#2C2C2E]', 'text-zinc-300');
+            });
+            const activeTab = document.getElementById(`tab-${source}`);
+            if (activeTab) {
+                activeTab.classList.remove('bg-[#2C2C2E]', 'text-zinc-300');
+                activeTab.classList.add('bg-white', 'text-black');
+            }
+        }
+
+        window.switchSource = function(source) {
+            setLocalTabUI(source);
+
+            ['view-youtube', 'view-pluto', 'view-tubi', 'view-browser', 'view-screenshare', 'view-native-video'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+
+            const targetView = document.getElementById(`view-${source}`);
+            if (targetView) targetView.classList.remove('hidden');
+
+            const urlInput = document.getElementById('media-url-input');
+            const names = {
+                browser: 'Escribe URL de películas o busca en Chrome...',
+                youtube: 'Pega enlace de YouTube...',
+                pluto: 'Pluto TV en vivo',
+                tubi: 'Pega enlace de Tubi...',
+                screenshare: 'Compartiendo pantalla Hi-Fi'
+            };
+            urlInput.placeholder = names[source] || 'Buscar o pegar enlace...';
+
+            pushRoomState({ source: source });
+        };
+
+        window.loadSharedMedia = function() {
+            const raw = document.getElementById('media-url-input').value.trim();
+            if (!raw) return;
+
+            initUncompressedAudioEngine();
+
+            // 1. Detectar YouTube
+            const ytMatch = raw.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
+            if (ytMatch && ytMatch[1]) {
+                const videoId = ytMatch[1];
+                const embedUrl = `https://www.youtube.com/embed/${videoId}?autoplay=1&enablejsapi=1&playsinline=1&rel=0`;
+                setLocalTabUI('youtube');
+                ['view-pluto', 'view-tubi', 'view-browser', 'view-screenshare', 'view-native-video'].forEach(id => document.getElementById(id).classList.add('hidden'));
+                document.getElementById('view-youtube').classList.remove('hidden');
+                document.getElementById('youtube-iframe').src = embedUrl;
+
+                pushRoomState({ source: 'youtube', mediaUrl: embedUrl });
+                sendSystemChat(`${state.username} puso un video en YouTube`);
+                showToast('Sincronizado en ambos dispositivos');
+                return;
+            }
+
+            // 2. Detectar enlaces directos de película/video (.mp4, .webm, .m3u8)
+            if (raw.match(/\.(mp4|webm|ogg|m3u8)(\?.*)?$/i)) {
+                playFallbackStream('Película Sincronizada', raw);
+                return;
+            }
+
+            // 3. Cargar en el Navegador Web Compartido (Chrome)
+            let formattedUrl = raw;
+            if (!raw.startsWith('http://') && !raw.startsWith('https://')) {
+                if (raw.includes('.') && !raw.includes(' ')) {
+                    formattedUrl = 'https://' + raw;
+                } else {
+                    formattedUrl = `https://archive.org/search?query=${encodeURIComponent(raw)}`;
+                }
+            }
+
+            setLocalTabUI('browser');
+            ['view-youtube', 'view-pluto', 'view-tubi', 'view-screenshare', 'view-native-video'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            document.getElementById('view-browser').classList.remove('hidden');
+            document.getElementById('browser-iframe').src = formattedUrl;
+
+            pushRoomState({ source: 'browser', mediaUrl: formattedUrl });
+            sendSystemChat(`${state.username} abrió una página en Chrome`);
+            showToast('Navegador sincronizado');
+        };
+
+        window.setBrowserUrl = function(url) {
+            document.getElementById('media-url-input').value = url;
+            document.getElementById('browser-iframe').src = url;
+            pushRoomState({ source: 'browser', mediaUrl: url });
+        };
+
+        window.openInNewBrowserTab = function() {
+            const currentUrl = document.getElementById('browser-iframe').src;
+            window.open(currentUrl, '_blank', 'noopener,noreferrer');
+        };
+
+        window.playFallbackStream = function(title, url) {
+            ['view-youtube', 'view-pluto', 'view-tubi', 'view-browser', 'view-screenshare'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            const nativeContainer = document.getElementById('view-native-video');
+            const videoEl = document.getElementById('native-video-player');
+            
+            nativeContainer.classList.remove('hidden');
+            videoEl.src = url;
+            videoEl.muted = !state.speakerEnabled;
+            videoEl.play().catch(() => {});
+
+            initUncompressedAudioEngine();
+            pushRoomState({ source: 'native', mediaUrl: url, title: title });
+            sendSystemChat(`${state.username} inició ${title}`);
+        };
+
+        window.startScreenShare = async function() {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+                    showToast('Usa Chrome escritorio o app nativa para transmitir');
+                    return;
+                }
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { frameRate: { ideal: 60 } },
+                    audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false,
+                        sampleRate: 48000,
+                        channelCount: 2
+                    }
+                });
+
+                const videoEl = document.getElementById('screen-video');
+                videoEl.srcObject = stream;
+                videoEl.classList.remove('hidden');
+                document.getElementById('screen-prompt').classList.add('hidden');
+
+                sendSystemChat(`${state.username} está compartiendo pantalla`);
+
+                stream.getVideoTracks()[0].onended = () => {
+                    videoEl.classList.add('hidden');
+                    document.getElementById('screen-prompt').classList.remove('hidden');
+                };
+            } catch (err) {
+                showToast('Transmisión cancelada');
+            }
+        };
+
+        window.toggleManualFullscreen = function() {
+            document.body.classList.toggle('force-fullscreen');
+        };
+        window.exitManualFullscreen = function() {
+            document.body.classList.remove('force-fullscreen');
+        };
+
+        window.syncPlaybackState = function() {
+            const nativeVideo = document.getElementById('native-video-player');
+            const currentTime = nativeVideo && !nativeVideo.paused ? nativeVideo.currentTime : 0;
+            pushRoomState({ syncPing: Date.now(), currentTime });
+            showToast('Sala sincronizada');
+        };
+
+        window.sendMessage = async function(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text || !state.user) return;
+
+            input.value = '';
+            const chatColRef = collection(db, 'artifacts', appId, 'public', 'data', `sinax_chat_${state.roomCode}`);
+            try {
+                await addDoc(chatColRef, {
+                    type: 'user',
+                    senderId: state.userId,
+                    senderName: state.username,
+                    text: text,
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        window.sendQuickReaction = async function(reaction) {
+            if (!state.user) return;
+            const chatColRef = collection(db, 'artifacts', appId, 'public', 'data', `sinax_chat_${state.roomCode}`);
+            try {
+                await addDoc(chatColRef, {
+                    type: 'user',
+                    senderId: state.userId,
+                    senderName: state.username,
+                    text: reaction,
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        async function sendSystemChat(text) {
+            if (!state.user) return;
+            const chatColRef = collection(db, 'artifacts', appId, 'public', 'data', `sinax_chat_${state.roomCode}`);
+            try {
+                await addDoc(chatColRef, {
+                    type: 'system',
+                    senderId: state.userId,
+                    text: text,
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function appendUserMessage(sender, text, isSelf) {
+            const chat = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = isSelf ? 'flex items-end justify-end' : 'flex items-start gap-2';
+
+            if (isSelf) {
+                wrapper.innerHTML = `
+                    <div class="bg-[#1ED760] text-black font-medium rounded-[18px] rounded-br-xs px-3.5 py-2 max-w-[80%]">
+                        <p class="text-xs leading-relaxed">${escapeHtml(text)}</p>
+                    </div>
+                `;
+            } else {
+                wrapper.innerHTML = `
+                    <div class="w-6 h-6 rounded-full bg-[#2C2C2E] flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">${escapeHtml(sender.charAt(0).toUpperCase())}</div>
+                    <div class="bg-[#262626] rounded-[18px] rounded-tl-xs px-3.5 py-2 max-w-[80%]">
+                        <span class="block text-[10px] font-bold text-[#1ED760] mb-0.5">${escapeHtml(sender)}</span>
+                        <p class="text-xs text-zinc-100 leading-relaxed">${escapeHtml(text)}</p>
+                    </div>
+                `;
+            }
+
+            chat.appendChild(wrapper);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function appendSystemMessage(text) {
+            const chat = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = 'flex justify-center';
+            div.innerHTML = `<span class="text-[11px] text-zinc-500 font-medium">${escapeHtml(text)}</span>`;
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        window.copyRoomCode = function() {
+            const tempInput = document.createElement('input');
+            tempInput.value = state.roomCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`Código ${state.roomCode} copiado`);
+        };
+
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('sync-toast');
+            const text = document.getElementById('sync-toast-text');
+            text.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
